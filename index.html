@@ -1077,7 +1077,8 @@ function OrderPage({ orderInit, clearOrderInit }) {
   const [appliedPromo, setAppliedPromo] = useState(null);
   const [promoError, setPromoError] = useState('');
   const [promoSuccess, setPromoSuccess] = useState('');
-  const [preorderMode, setPreorderMode] = useState(false);
+  const [specialClosed, setSpecialClosed] = useState(false);
+  const [closureReason, setClosureReason] = useState('');
 
   useEffect(() => {
     loadData();
@@ -1114,6 +1115,11 @@ function OrderPage({ orderInit, clearOrderInit }) {
     } else {
       setWithinHours(false);
     }
+    const py = pacificTime.getFullYear();
+    const pm = String(pacificTime.getMonth() + 1).padStart(2, '0');
+    const pd = String(pacificTime.getDate()).padStart(2, '0');
+    const { data: closure } = await db.from('special_closures').select('reason').eq('closure_date', `${py}-${pm}-${pd}`).maybeSingle();
+    if (closure) { setSpecialClosed(true); setClosureReason(closure.reason || ''); }
   }
 
   const cartTotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
@@ -1275,7 +1281,7 @@ function OrderPage({ orderInit, clearOrderInit }) {
   const currentCat = categories.find(c => c.id === selectedCat);
 
   // ── CLOSED STATE ──
-  if (!isOpen && !preorderMode) return (
+  if (!isOpen || !withinHours || specialClosed) return (
     <>
       <div className="page-banner"><h1>Order Online</h1><p className="chinese">&#32593;&#19978;&#35746;&#39287;</p></div>
       <GreekBorder />
@@ -1285,12 +1291,9 @@ function OrderPage({ orderInit, clearOrderInit }) {
           We are Currently Closed
         </h2>
         <p style={{color:'#555',marginBottom:'20px',lineHeight:'1.7'}}>
-          We are not open right now, but you can browse the menu and place a preorder!
+          {specialClosed && closureReason ? closureReason : 'We are not currently taking online orders. Please call us or check back during our regular hours.'}
         </p>
         <div style={{display:'flex',gap:'12px',justifyContent:'center',flexWrap:'wrap',marginBottom:'28px'}}>
-          <button className="btn-primary" onClick={function(){setPreorderMode(true);}}>
-            Browse Menu &amp; Preorder
-          </button>
           <a href="tel:7784144567" className="btn-secondary" style={{textDecoration:'none'}}>Call Us</a>
         </div>
         <div style={{background:'#fdf5f5',border:'1px solid #f0d0d0',padding:'20px',borderRadius:'3px',textAlign:'left',maxWidth:'320px',margin:'0 auto 16px'}}>
@@ -1305,11 +1308,6 @@ function OrderPage({ orderInit, clearOrderInit }) {
       </div>
     </>
   );
-  const preorderBanner = (!isOpen && preorderMode) ? (
-    <div style={{background:'#fff8e6',border:'1px solid #C8960C',borderRadius:'3px',padding:'12px 20px',marginBottom:'16px',textAlign:'center',fontSize:'0.88rem',color:'#7a5c00'}}>
-      <strong>Preorder Mode</strong> - We are currently closed. Your order will be prepared when we open next.
-    </div>
-  ) : null;
 
     // ── ORDER CONFIRM ──
   if (step === 'confirm') return (
@@ -1336,7 +1334,6 @@ function OrderPage({ orderInit, clearOrderInit }) {
       <GreekBorder />
       <section className="section">
         <div className="section-inner">
-          {preorderBanner}
           <p style={{ textAlign: 'center', maxWidth: '600px', margin: '0 auto 44px', fontSize: '1.05rem', color: '#555', lineHeight: '1.8' }}>
             Order directly from Kakalots — no third-party fees. Payment is made directly to us at pickup or to your delivery driver. <strong>Cash or card accepted.</strong>
           </p>
