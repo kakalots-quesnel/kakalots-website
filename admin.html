@@ -354,6 +354,9 @@
       <div class="nav-item" onclick="showPage('promos')" id="nav-promos">
         <span class="nav-icon">🏷️</span> Promo Codes
       </div>
+      <div class="nav-item" onclick="showPage('closures')" id="nav-closures">
+        <span class="nav-icon">🚫</span> Closures
+      </div>
       <div class="nav-item" onclick="showPage('history')" id="nav-history">
         <span class="nav-icon">📊</span> Order History
       </div>
@@ -457,6 +460,32 @@
         <button class="btn btn-primary" onclick="openPromoModal()">+ Add Promo Code</button>
       </div>
       <div id="promos-list" style="display:flex;flex-direction:column;gap:12px;"></div>
+    </div>
+
+    <!-- CLOSURES -->
+    <div class="page" id="page-closures">
+      <div class="page-header">
+        <div class="page-title">Special Closures</div>
+      </div>
+      <div class="settings-section">
+        <h3>Block a Day</h3>
+        <p style="color:var(--text2);font-size:13px;margin-bottom:16px">Pick dates when the restaurant will be closed for holidays, cleaning, etc. Online ordering will be fully blocked — no preorders allowed on those days.</p>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Date</label>
+            <input class="form-input" id="closure-date" type="date">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Reason <span style="font-weight:400;opacity:0.55">(optional — shown to customers)</span></label>
+            <input class="form-input" id="closure-reason" type="text" placeholder="e.g. Closed for Thanksgiving">
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="addClosure()">Block This Day</button>
+      </div>
+      <div class="settings-section">
+        <h3>Upcoming Closures</h3>
+        <div id="closures-list"></div>
+      </div>
     </div>
 
     <!-- HISTORY -->
@@ -905,6 +934,7 @@ function showPage(page) {
   if (page === 'settings') loadSettingsPage();
   if (page === 'promos') loadPromos();
   if (page === 'reservations') loadReservations();
+  if (page === 'closures') loadClosures();
 }
 
 function goToOrders() {
@@ -1852,6 +1882,59 @@ async function deletePromo(id) {
   await db.from('promo_codes').delete().eq('id', id);
   loadPromos();
   toast('Promo code deleted', 'success');
+}
+
+// ============ SPECIAL CLOSURES ============
+async function loadClosures() {
+  const today = new Date();
+  const pacificToday = new Date(today.toLocaleString('en-US', { timeZone: 'America/Vancouver' }));
+  const y = pacificToday.getFullYear();
+  const m = String(pacificToday.getMonth() + 1).padStart(2, '0');
+  const d = String(pacificToday.getDate()).padStart(2, '0');
+  const { data } = await db.from('special_closures').select('*').gte('closure_date', `${y}-${m}-${d}`).order('closure_date');
+  const list = document.getElementById('closures-list');
+  if (!data || data.length === 0) {
+    list.innerHTML = '<div style="color:var(--text2);padding:20px 0">No upcoming closures scheduled.</div>';
+    return;
+  }
+  list.innerHTML = data.map(c => `
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:var(--surface2);border-radius:4px;margin-bottom:8px;border:1px solid var(--border)">
+      <div>
+        <div style="font-family:var(--mono);font-weight:600;color:var(--text)">${formatClosureDate(c.closure_date)}</div>
+        ${c.reason ? `<div style="font-size:12px;color:var(--text2);margin-top:3px">${c.reason}</div>` : ''}
+      </div>
+      <button class="btn btn-danger btn-sm" onclick="deleteClosure(${c.id})">Remove</button>
+    </div>
+  `).join('');
+}
+
+function formatClosureDate(dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('en-CA', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+}
+
+async function addClosure() {
+  const dateVal = document.getElementById('closure-date').value;
+  const reason = document.getElementById('closure-reason').value.trim();
+  if (!dateVal) { toast('Please select a date.', 'error'); return; }
+  const { error } = await db.from('special_closures').insert({ closure_date: dateVal, reason: reason || null });
+  if (error) {
+    if (error.code === '23505') toast('That date is already blocked.', 'error');
+    else toast('Error: ' + error.message, 'error');
+    return;
+  }
+  document.getElementById('closure-date').value = '';
+  document.getElementById('closure-reason').value = '';
+  toast('Day blocked successfully.');
+  loadClosures();
+}
+
+async function deleteClosure(id) {
+  if (!confirm('Remove this closure?')) return;
+  const { error } = await db.from('special_closures').delete().eq('id', id);
+  if (error) { toast('Error: ' + error.message, 'error'); return; }
+  toast('Closure removed.');
+  loadClosures();
 }
 
 // ============ UTILITIES ============
