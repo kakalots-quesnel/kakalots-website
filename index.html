@@ -536,6 +536,38 @@
     .terms-content ul { padding-left: 22px; }
     .terms-content li { margin-bottom: 6px; }
 
+    /* ── ANNOUNCEMENT POPUP ── */
+    .announce-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 9000;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+      animation: fadeInOverlay 0.2s ease;
+    }
+    @keyframes fadeInOverlay { from { opacity: 0; } to { opacity: 1; } }
+    .announce-modal {
+      background: #fff; border-radius: 6px; max-width: 480px; width: 100%;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.3); overflow: hidden;
+      animation: slideUpModal 0.25s ease;
+    }
+    @keyframes slideUpModal { from { transform: translateY(24px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    .announce-header {
+      background: linear-gradient(135deg, #c20000 0%, var(--red) 100%);
+      color: #fff; padding: 20px 24px 16px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .announce-header h2 { margin: 0; font-family: 'Playfair Display', serif; font-size: 1.3rem; }
+    .announce-close {
+      background: none; border: none; color: rgba(255,255,255,0.8); font-size: 1.5rem; cursor: pointer;
+      line-height: 1; padding: 0 4px; transition: color 0.15s;
+    }
+    .announce-close:hover { color: #fff; }
+    .announce-body { padding: 24px; }
+    .announce-body p { margin: 0 0 20px; color: #333; line-height: 1.7; font-size: 0.98rem; }
+    .announce-footer { padding: 0 24px 20px; text-align: right; }
+    .announce-footer button {
+      background: var(--red); color: #fff; border: none; padding: 10px 24px;
+      border-radius: 3px; font-size: 0.95rem; cursor: pointer; transition: background 0.15s;
+    }
+    .announce-footer button:hover { background: #b30000; }
+
     /* ── PAGE BANNER ── */
     .page-banner {
       background: linear-gradient(135deg, #c20000 0%, var(--red) 40%, var(--red-dark) 100%);
@@ -909,6 +941,26 @@ function ImgPlaceholder({ label, style = {} }) {
 
 // ── HOME PAGE ──
 function HomePage({ setPage, startOrder }) {
+  const [announcement, setAnnouncement] = useState('');
+  const [showPopup, setShowPopup] = useState(false);
+
+  useEffect(() => {
+    const dismissed = sessionStorage.getItem('announce_dismissed');
+    if (dismissed) return;
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    db.from('settings').select('value').eq('key', 'announcement').maybeSingle().then(({ data }) => {
+      if (data && data.value && data.value.trim()) {
+        setAnnouncement(data.value.trim());
+        setShowPopup(true);
+      }
+    });
+  }, []);
+
+  function dismissPopup() {
+    sessionStorage.setItem('announce_dismissed', '1');
+    setShowPopup(false);
+  }
+
   const today = new Date().getDay(); // 0=Sun,1=Mon,...
   const hours = [
   { day: 'Monday', hours: '12:00pm – 8:30pm', dayNum: 1 },
@@ -921,6 +973,23 @@ function HomePage({ setPage, startOrder }) {
 
   return (
     <>
+      {/* ANNOUNCEMENT POPUP */}
+      {showPopup && (
+        <div className="announce-overlay" onClick={dismissPopup}>
+          <div className="announce-modal" onClick={e => e.stopPropagation()}>
+            <div className="announce-header">
+              <h2>📢 Announcement</h2>
+              <button className="announce-close" onClick={dismissPopup} aria-label="Close">×</button>
+            </div>
+            <div className="announce-body">
+              <p>{announcement}</p>
+            </div>
+            <div className="announce-footer">
+              <button onClick={dismissPopup}>Got it</button>
+            </div>
+          </div>
+        </div>
+      )}
       {/* HERO */}
       <section className="hero" aria-label="Welcome to Kakalots Restaurant">
 
