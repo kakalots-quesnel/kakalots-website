@@ -973,8 +973,8 @@ function HomePage({ setPage, startOrder }) {
 
   return (
     <>
-      {/* ANNOUNCEMENT POPUP */}
-      {showPopup && (
+      {/* ANNOUNCEMENT POPUP — rendered via portal so position:fixed is always viewport-relative */}
+      {showPopup && ReactDOM.createPortal(
         <div className="announce-overlay" onClick={dismissPopup}>
           <div className="announce-modal" onClick={e => e.stopPropagation()}>
             <div className="announce-header">
@@ -988,7 +988,8 @@ function HomePage({ setPage, startOrder }) {
               <button onClick={dismissPopup}>Got it</button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
       {/* HERO */}
       <section className="hero" aria-label="Welcome to Kakalots Restaurant">
